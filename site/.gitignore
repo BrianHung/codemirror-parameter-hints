@@ -1,0 +1,10 @@
+node_modules
+.next
+.source
+.wrangler
+out
+next-env.d.ts
+*.tsbuildinfo
+!package-lock.json
+/public/licenses.txt
+/src/docs/reference.html

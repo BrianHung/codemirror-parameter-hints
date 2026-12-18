@@ -1,0 +1,125 @@
+---
+title: Parameter Hints
+description: Signature help for CodeMirror 6. Shows the signature of the call at the cursor, from the syntax tree or a language server.
+---
+
+import * as api from "@/docs/api";
+import { JavaScriptHintsDemo } from "./demo";
+import javascriptHints from "@/examples/javascript-hints.ts?raw";
+import lspHints from "@/examples/lsp-hints.ts?raw";
+import lspEditor from "@/examples/lsp-editor.ts?raw";
+import serverHints from "@/examples/server-hints.ts?raw";
+import statusBar from "@/examples/status-bar.ts?raw";
+import editorCode from "@/examples/editor.ts?raw";
+import pythonHints from "@/examples/python-hints.ts?raw";
+import overloads from "@/examples/overloads.ts?raw";
+import theme from "@/examples/theme.ts?raw";
+import render from "@/examples/render.ts?raw";
+import ownKeys from "@/examples/own-keys.ts?raw";
+
+[`codemirror-parameter-hints`](https://github.com/BrianHung/codemirror-parameter-hints) shows the signature of the function call at the cursor and highlights the current parameter.
+
+<JavaScriptHintsDemo />
+
+## Installation
+
+<PackageManagers install="codemirror-parameter-hints @codemirror/view @codemirror/lang-javascript" />
+
+The examples use [`@codemirror/lang-javascript`](https://github.com/codemirror/lang-javascript).
+
+## Setting Up
+
+Add the [`signatureHelp`](/docs/#codemirror-parameter-hints.signatureHelp) extension to your configuration. The hint appears when the cursor is inside a call's arguments and updates as you type. A language's trigger characters, such as `(` and `,`, update it immediately. With [`activateOnTyping: false`](/docs/#codemirror-parameter-hints.signatureHelp^config.activateOnTyping), only trigger characters and Mod-Shift-Space open it.
+
+The default [keymap](/docs/#codemirror-parameter-hints.signatureKeymap):
+
+- Mod-Shift-Space shows the hint.
+- Mod-Shift-ArrowUp and Mod-Shift-ArrowDown switch signatures.
+- Escape closes the hint.
+
+Escape goes to completion first while it is open or pending. To use your own bindings, [turn off](/docs/#codemirror-parameter-hints.signatureHelp^config.defaultKeymap) the default keymap:
+
+<Code title="own-keys.ts" code={ownKeys} />
+
+The tooltip appears above the line, clear of the completion list. [`above: false`](/docs/#codemirror-parameter-hints.signatureHelp^config.above) places it below.
+
+## Providing Signatures
+
+A [signature source](/docs/#codemirror-parameter-hints.SignatureSource) takes a [context](/docs/#codemirror-parameter-hints.SignatureContext) and returns a [result](/docs/#codemirror-parameter-hints.SignatureResult), `null`, or a promise of either. A result has the shape of LSP's [`SignatureHelp`](https://microsoft.github.io/language-server-protocol/specifications/lsp/3.17/specification/#signatureHelp), plus `from`, where the call starts, and optionally its [`argumentRanges`](/docs/#codemirror-parameter-hints.SignatureResult.argumentRanges). The context fires `"abort"` when a transaction sets the selection, a newer request starts, the sources change, or the hint closes.
+
+<Code title="server-hints.ts" code={serverHints} />
+
+A signature's `documentation` is a string, LSP's `MarkupContent`, or a function that returns a DOM node or `{dom, destroy}`.
+
+A language provides its source in its language data as `signatureHelp`, and its trigger characters as `signatureTriggers`, such as `["(", ","]`. To use your own sources instead, pass them as [`override`](/docs/#codemirror-parameter-hints.signatureHelp^config.override), in the order to ask them.
+
+[`callAt`](/docs/#codemirror-parameter-hints.callAt) returns the call at a position, with its callee and argument ranges.
+
+## Signatures from Syntax
+
+[`signatureFromTree`](/docs/#codemirror-parameter-hints.signatureFromTree) builds a source from the syntax tree. Give it the argument list's node name, the separator, and a [`lookup`](/docs/#codemirror-parameter-hints.SignatureTreeConfig.lookup) function that returns the callee's signatures.
+
+<Code title="javascript-hints.ts" code={javascriptHints} />
+
+<Code title="editor.ts" code={editorCode} />
+
+By default, argument _n_ highlights parameter _n_. Arguments past a rest parameter, such as `...values`, highlight the rest parameter.
+
+<JavaScriptHintsDemo doc={"Math.max(1, "} />
+
+Other languages use their own node names. To see them, print a tree with `parser.parse("f(a, b)").toString()`. For keyword arguments, `lookup` sets the signature's `activeParameter`. To change the default for every call, use the [`activeParameter`](/docs/#codemirror-parameter-hints.SignatureTreeConfig.activeParameter) option.
+
+<Code title="python-hints.ts" code={pythonHints} />
+
+When `lookup` returns several signatures, Mod-Shift-ArrowUp and Mod-Shift-ArrowDown switch between them. [`activeSignature`](/docs/#codemirror-parameter-hints.SignatureTreeConfig.activeSignature) chooses the first one shown:
+
+<Code title="overloads.ts" code={overloads} />
+
+[`callees`](/docs/#codemirror-parameter-hints.CallSyntax.callees) lists the nodes that count as callees, such as `["VariableName", "MemberExpression"]`, to avoid false matches in incomplete code.
+
+`lookup` can also return a promise, as in [CodeMirror Spreadsheet](https://codemirror-spreadsheet.brianhung.me/examples/parameter-hints/), which fetches signatures from a server.
+
+## Signatures from a Language Server
+
+This source requests signature help through [`@codemirror/lsp-client`](https://github.com/codemirror/lsp-client), adds `from`, and renders Markdown documentation as HTML:
+
+<Code title="lsp-hints.ts" code={lspHints} />
+
+`languageServerSupport` and `languageServerExtensions` include the client's own signature help, so list the parts you need instead. Give the language the server's trigger characters:
+
+<Code title="lsp-editor.ts" code={lspEditor} />
+
+To show signatures from the syntax tree until the server responds, list both sources, server first, and set `updateSyncTime` close to the server's response time: `signatureHelp({ override: [lspSignatures, pythonTreeSignatures], updateSyncTime: 300 })`.
+
+## Custom UI
+
+With [`tooltip: false`](/docs/#codemirror-parameter-hints.signatureHelp^config.tooltip), the extension keeps its state and key bindings but draws nothing. [`currentSignatureHelp`](/docs/#codemirror-parameter-hints.currentSignatureHelp) reads the help from the state. [`activeParameters`](/docs/#codemirror-parameter-hints.activeParameters) takes that help, and [`parameterLabel`](/docs/#codemirror-parameter-hints.parameterLabel) a signature and parameter:
+
+<Code title="status-bar.ts" code={statusBar} />
+
+To replace only the tooltip's content, use [`render`](/docs/#codemirror-parameter-hints.signatureHelp^config.render):
+
+<Code title="render.ts" code={render} />
+
+## Styling
+
+- `cm-signature-tooltip`: the tooltip
+- `cm-signature`: the signature
+- `cm-signature-num`: the signature count, with several signatures
+- `cm-signature-parameter`: each parameter
+- `cm-signature-active-parameter`: the current parameter
+- `cm-signature-documentation`: the documentation
+
+Style them with a [theme](https://codemirror.net/examples/styling/):
+
+<Code title="theme.ts" code={theme} />
+
+## API Reference
+
+The [reference](/docs/) documents every export and option.
+
+<AttrTable head={["Export", ""]} rows={api.exports} />
+
+## License
+
+MIT. See the [dependency notices](/licenses.txt) for this site.

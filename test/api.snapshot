@@ -1,0 +1,118 @@
+// Runtime exports
+SignatureContext
+activeParameters
+callAt
+closeSignatureHelp
+currentSignatureHelp
+nextSignature
+parameterLabel
+prevSignature
+showSignatureHelp
+signatureFromTree
+signatureHelp
+signatureHelpStatus
+signatureKeymap
+
+import { EditorState, StateCommand, Extension } from "@codemirror/state";
+import { EditorView, ViewUpdate, KeyBinding } from "@codemirror/view";
+import { SyntaxNode, Tree } from "@lezer/common";
+interface MarkupContent {
+    kind: "plaintext" | "markdown";
+    value: string;
+}
+type SignatureInfo = Node | {
+    dom: Node;
+    destroy?(): void;
+};
+type Documentation = string | MarkupContent | ((view: EditorView) => SignatureInfo);
+interface ParameterInformation {
+    label: string | readonly [
+        number,
+        number
+    ];
+    documentation?: Documentation;
+}
+interface SignatureInformation {
+    label: string;
+    documentation?: Documentation;
+    parameters?: readonly ParameterInformation[];
+    activeParameter?: number | readonly number[] | null;
+}
+interface SignatureHelp {
+    signatures: readonly SignatureInformation[];
+    activeSignature?: number;
+    activeParameter?: number | readonly number[] | null;
+}
+interface SignatureResult extends SignatureHelp {
+    from: number;
+    to?: number;
+    argumentRanges?: readonly {
+        from: number;
+        to: number;
+    }[];
+}
+declare class SignatureContext {
+    readonly state: EditorState;
+    readonly pos: number;
+    readonly explicit: boolean;
+    readonly view?: EditorView | undefined;
+    constructor(state: EditorState, pos: number, explicit: boolean, view?: EditorView | undefined, options?: {
+        triggerCharacter?: string;
+        activeSignatureHelp?: SignatureHelp;
+    });
+    readonly triggerCharacter: string | undefined;
+    readonly activeSignatureHelp: SignatureHelp | undefined;
+    get aborted(): boolean;
+    addEventListener(type: "abort", listener: () => void, options?: {
+        onDocChange: boolean;
+    }): void;
+}
+type SignatureSource = (context: SignatureContext) => SignatureResult | null | Promise<SignatureResult | null>;
+declare function activeParameters(help: SignatureHelp, signature?: SignatureInformation): readonly number[];
+declare function parameterLabel(signature: SignatureInformation, param: ParameterInformation): string;
+interface SignatureConfig {
+    override?: readonly SignatureSource[] | null;
+    above?: boolean;
+    tooltip?: boolean;
+    delay?: number;
+    updateSyncTime?: number;
+    closeOnBlur?: boolean;
+    activateOnTyping?: boolean;
+    needsRefresh?: ((update: ViewUpdate) => boolean) | null;
+    defaultKeymap?: boolean;
+    render?: ((help: SignatureResult, view: EditorView) => SignatureInfo) | null;
+}
+declare function currentSignatureHelp(state: EditorState): SignatureResult | null;
+declare function signatureHelpStatus(state: EditorState): "active" | "pending" | null;
+declare const showSignatureHelp: StateCommand;
+declare const nextSignature: StateCommand;
+declare const prevSignature: StateCommand;
+declare const closeSignatureHelp: StateCommand;
+interface CallSyntax {
+    argumentList: string;
+    separator: string;
+    callees?: readonly string[];
+}
+interface Call {
+    callee: SyntaxNode;
+    name: string;
+    argumentList: SyntaxNode;
+    argument: number;
+    closed: boolean;
+    to: number;
+    argumentRanges: readonly {
+        from: number;
+        to: number;
+    }[];
+}
+declare function callAt(state: EditorState, pos: number, syntax: CallSyntax, tree?: Tree): Call | null;
+interface SignatureTreeConfig extends CallSyntax {
+    lookup: (call: Call, context: SignatureContext) => readonly SignatureInformation[] | null | Promise<readonly SignatureInformation[] | null>;
+    activeParameter?: (signature: SignatureInformation, call: Call, context: SignatureContext) => number | readonly number[] | null;
+    activeSignature?: (signatures: readonly SignatureInformation[], call: Call, context: SignatureContext) => number;
+}
+declare function signatureFromTree(config: SignatureTreeConfig): SignatureSource;
+declare const signatureKeymap: readonly KeyBinding[];
+declare function signatureHelp(config?: SignatureConfig): Extension;
+export { SignatureContext, activeParameters, callAt, closeSignatureHelp, currentSignatureHelp, nextSignature, parameterLabel, prevSignature, showSignatureHelp, signatureFromTree, signatureHelp, signatureHelpStatus, signatureKeymap };
+export type { Call, CallSyntax, Documentation, MarkupContent, ParameterInformation, SignatureHelp, SignatureInfo, SignatureInformation, SignatureResult, SignatureSource, SignatureTreeConfig };
